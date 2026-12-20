@@ -45,10 +45,9 @@ func createUserHandler(svc *service.Container) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
-		refreshLicenseCapacityBestEffort(c.Request.Context(), svc)
 		u, _, err := svc.Auth.Register(c.Request.Context(), req.Username, req.Password)
 		if err != nil {
-			writeUserMutationError(c, svc, err)
+			writeUserMutationError(c, err)
 			return
 		}
 		// Admin-created users are intentionally normal viewers by default.
@@ -246,7 +245,7 @@ func updateUserHandler(svc *service.Container) gin.HandlerFunc {
 			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 			return
 		} else if existing != nil && existing.ID != userID {
-			writeUserMutationError(c, svc, service.ErrUsernameTaken)
+			writeUserMutationError(c, service.ErrUsernameTaken)
 			return
 		}
 		updates := map[string]any{"username": nextUsername}
@@ -367,13 +366,10 @@ func annotateProtectedUsers(ctx context.Context, svc *service.Container, users [
 	return nil
 }
 
-func writeUserMutationError(c *gin.Context, svc *service.Container, err error) {
+func writeUserMutationError(c *gin.Context, err error) {
 	switch {
 	case errors.Is(err, service.ErrUsernameTaken):
 		c.JSON(http.StatusConflict, gin.H{"error": "username already taken"})
-	case errors.Is(err, service.ErrUserLimitReached):
-		maxUsers := service.LicensedMaxUsers(c.Request.Context(), svc.Repo)
-		c.JSON(http.StatusBadRequest, gin.H{"error": "user limit reached", "max_users": maxUsers})
 	default:
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 	}

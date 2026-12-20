@@ -19,6 +19,16 @@ import (
 // Open initialises the configured GORM database. database.type=auto chooses
 // PostgreSQL when database.dsn is present and otherwise falls back to SQLite.
 func Open(cfg *config.Config, log *zap.Logger) (*gorm.DB, error) {
+	return open(cfg, log, false)
+}
+
+// OpenForStartup leaves PostgreSQL readiness to the server's cancellable
+// retry loop. SQLite still opens and validates the local database as usual.
+func OpenForStartup(cfg *config.Config, log *zap.Logger) (*gorm.DB, error) {
+	return open(cfg, log, true)
+}
+
+func open(cfg *config.Config, log *zap.Logger, deferPostgresPing bool) (*gorm.DB, error) {
 	if cfg == nil {
 		return nil, errors.New("database config is required")
 	}
@@ -36,7 +46,8 @@ func Open(cfg *config.Config, log *zap.Logger) (*gorm.DB, error) {
 		return nil, err
 	}
 	db, err := gorm.Open(dialector, &gorm.Config{
-		Logger: newGormLogger(log),
+		Logger:               newGormLogger(log),
+		DisableAutomaticPing: deferPostgresPing && dialect == "postgres",
 		// GORM v1.25 shares cached *sql.Stmt values across requests. When one
 		// request is canceled it closes and evicts that shared statement while
 		// another request can still be using it, producing "sql: statement is

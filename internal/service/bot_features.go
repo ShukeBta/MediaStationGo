@@ -12,44 +12,48 @@ import (
 
 // ── 容量 / 开注名额 ──────────────────────────────────────────────────────────
 
-// capacityInfo 描述当前用户容量（随凭证授权实时变化）与开注名额状态。
-type capacityInfo struct {
-	UsedUsers    int64
-	MaxUsers     int64 // 来自 LicensedMaxUsers，随授权实时变化
+// openRegState is the administrator's current Bot registration campaign.
+// A zero quota is unlimited; closing registration is a separate control.
+type openRegState struct {
 	OpenRegOn    bool
-	OpenRegLimit int // 0 = 不限（仅受 MaxUsers 约束）
+	OpenRegLimit int
 	OpenRegUsed  int
 }
 
-// Remaining 返回还能注册多少个账号（同时受授权上限与开注名额约束）。
-func (c capacityInfo) Remaining() int64 {
-	byLicense := c.MaxUsers - c.UsedUsers
-	if byLicense < 0 {
-		byLicense = 0
+func (c openRegState) remaining() (slots int, limited bool) {
+	if !c.OpenRegOn {
+		return 0, true
 	}
-	if c.OpenRegLimit > 0 {
-		byQuota := int64(c.OpenRegLimit - c.OpenRegUsed)
-		if byQuota < 0 {
-			byQuota = 0
-		}
-		if byQuota < byLicense {
-			return byQuota
-		}
+	if c.OpenRegLimit <= 0 {
+		return 0, false
 	}
-	return byLicense
+	return max(0, c.OpenRegLimit-c.OpenRegUsed), true
 }
 
-// loadCapacity reads live capacity + open-reg quota state.
-func (s *TelegramBotService) loadCapacity(ctx context.Context) capacityInfo {
-	used, _ := s.repo.User.Count(ctx)
-	info := capacityInfo{
-		UsedUsers:    used,
-		MaxUsers:     LicensedMaxUsers(ctx, s.repo),
+func (c openRegState) remainingText() string {
+	if slots, limited := c.remaining(); limited {
+		return fmt.Sprintf("%d 人", slots)
+	}
+	return "不限"
+}
+
+func (c openRegState) statusText() string {
+	switch {
+	case !c.OpenRegOn:
+		return "未开放"
+	case c.OpenRegLimit <= 0:
+		return "已开放（不限名额）"
+	default:
+		return fmt.Sprintf("已开放（%d/%d 名额）", c.OpenRegUsed, c.OpenRegLimit)
+	}
+}
+
+func (s *TelegramBotService) loadOpenRegState(ctx context.Context) openRegState {
+	return openRegState{
 		OpenRegOn:    s.openRegEnabled(ctx),
 		OpenRegLimit: s.intSetting(ctx, SettingOpenRegLimit, 0),
 		OpenRegUsed:  s.intSetting(ctx, SettingOpenRegUsed, 0),
 	}
-	return info
 }
 
 func (s *TelegramBotService) intSetting(ctx context.Context, key string, fallback int) int {
@@ -69,8 +73,8 @@ func (s *TelegramBotService) openRegEnabled(ctx context.Context) bool {
 	return s.registrationEnabled(ctx)
 }
 
-// openRegistration opens registration for `limit` new accounts (0 = unlimited,
-// bounded only by the license). Resets the used counter.
+// openRegistration opens Bot registration for limit new accounts (0 = unlimited)
+// and resets the number of slots used in this campaign.
 func (s *TelegramBotService) openRegistration(ctx context.Context, limit int) error {
 	if limit < 0 {
 		limit = 0

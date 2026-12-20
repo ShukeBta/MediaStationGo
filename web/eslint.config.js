@@ -17,6 +17,11 @@ export default tseslint.config(
       },
     },
   },
+  // The .test.mjs suites use Node's built-in runner, not the browser runtime.
+  {
+    files: ['src/**/*.test.mjs'],
+    languageOptions: { globals: globals.nodeBuiltin },
+  },
   ...tseslint.configs.recommended,
   {
     files: ['**/*.{ts,tsx}'],

@@ -1,4 +1,4 @@
-import { AI_PROTOCOLS, readAIOptions } from './aiConfigModel'
+import { AI_PROTOCOLS, getAIModelFieldHint, readAIOptions } from './aiConfigModel'
 
 export function AIConfigFields({ provider, extra, onExtraChange, baseURL, onBaseURLChange }: {
   provider: string
@@ -9,6 +9,7 @@ export function AIConfigFields({ provider, extra, onExtraChange, baseURL, onBase
 }) {
   const options = readAIOptions(extra, provider)
   const isOpenAI = options.protocol === 'openai' || options.protocol === 'responses'
+  const modelHint = getAIModelFieldHint(baseURL, options, provider)
   return (
     <div className="w-full grid gap-3 md:grid-cols-2">
       <label className="text-xs text-ink-50">
@@ -31,7 +32,7 @@ export function AIConfigFields({ provider, extra, onExtraChange, baseURL, onBase
       <label className="text-xs text-ink-50">
         模型 ID
         <input className="input-base mt-1 w-full" required={!isOpenAI} value={options.model}
-          placeholder={isOpenAI ? '留空使用服务端模型，默认 gpt-4o-mini' : '填写服务商提供或本地已安装的模型 ID'}
+          placeholder={modelHint}
           onChange={(event) => onExtraChange(JSON.stringify({ ...options, model: event.target.value }))} />
       </label>
       <p className="text-xs text-sand-500 md:col-span-2">

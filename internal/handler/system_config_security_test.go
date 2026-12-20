@@ -36,7 +36,6 @@ func TestSystemConfigProtectsPrivateSettingsAndPreservesAdminAccess(t *testing.T
 
 	privateSettings := map[string]string{
 		"notify.telegram.bot_token": "telegram-bot-credential",
-		"license.hmac_secret":       "license-signing-credential",
 		"notify.bark.key":           "bark-credential",
 		"notify.wechat.sendkey":     "wechat-credential",
 		"telegram.webhook." + strings.Repeat("a", 64) + ".secret": "telegram-webhook-credential",
@@ -51,6 +50,7 @@ func TestSystemConfigProtectsPrivateSettingsAndPreservesAdminAccess(t *testing.T
 		"custom.integration":        `{"authorization":"integration-credential"}`,
 		"transcode.access_token":    "transcode-credential",
 	}
+	retiredSettings := map[string]string{"license.hmac_secret": "legacy-signing-fixture", "license.activation": "legacy-activation-fixture"}
 	publicSettings := map[string]string{
 		"tmdb.language":           "zh-CN",
 		"adult.enabled":           "true",
@@ -61,7 +61,7 @@ func TestSystemConfigProtectsPrivateSettingsAndPreservesAdminAccess(t *testing.T
 		"transcode.max_height":    "1080",
 		"transcode.video_bitrate": "6M",
 	}
-	for _, values := range []map[string]string{privateSettings, publicSettings} {
+	for _, values := range []map[string]string{privateSettings, publicSettings, retiredSettings} {
 		for key, value := range values {
 			if err := repos.Setting.Set(t.Context(), key, value); err != nil {
 				t.Fatal(err)
@@ -95,11 +95,16 @@ func TestSystemConfigProtectsPrivateSettingsAndPreservesAdminAccess(t *testing.T
 				t.Fatal(err)
 			}
 			if len(response.Items) != len(privateSettings)+len(publicSettings) {
-				t.Fatalf("expected all setting rows for compatibility, got %d", len(response.Items))
+				t.Fatalf("expected all current setting rows for compatibility, got %d", len(response.Items))
 			}
 			values := make(map[string]string, len(response.Items))
 			for _, row := range response.Items {
 				values[row.Key] = row.Value
+			}
+			for key, fixture := range retiredSettings {
+				if _, exists := values[key]; exists || strings.Contains(w.Body.String(), fixture) {
+					t.Errorf("retired setting %q is exposed", key)
+				}
 			}
 			for key, original := range privateSettings {
 				want := "********"

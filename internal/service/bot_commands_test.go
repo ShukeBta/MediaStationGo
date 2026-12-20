@@ -39,9 +39,42 @@ func TestBotRegistrationCommandUsesOpenRegQuota(t *testing.T) {
 	if !strings.Contains(reply.Text, "2 个名额") {
 		t.Fatalf("expected quota feedback, got %q", reply.Text)
 	}
-	capacity := bot.loadCapacity(ctx)
+	capacity := bot.loadOpenRegState(ctx)
 	if !capacity.OpenRegOn || capacity.OpenRegLimit != 2 || capacity.OpenRegUsed != 0 {
 		t.Fatalf("registration command should open quota-aware registration, got %+v", capacity)
+	}
+}
+
+func TestBotOpenRegistrationHonorsLocalQuotaBeyondTwenty(t *testing.T) {
+	ctx := t.Context()
+	repos, bot := newBotTestService(t)
+	seedAccountLimitUsers(t, repos, 20)
+	channel := &model.NotifyChannel{Name: "Telegram", Type: "telegram", Enabled: true, Config: `{"admin_user_ids":"9211,9212"}`}
+	register := func(id int, name string) string {
+		msg := &TelegramMessage{From: TelegramUser{ID: id, Username: name}, Chat: TelegramChat{ID: id, Type: "private"}}
+		reply, err := bot.executeCommand(ctx, channel, msg, "/register "+name+" test-password")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return reply.Text
+	}
+	if err := bot.openRegistration(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := register(9211, "first"); !strings.Contains(got, "注册并绑定成功") {
+		t.Fatalf("21st account rejected: %q", got)
+	}
+	if got := register(9212, "second"); !strings.Contains(got, "注册功能未开放") {
+		t.Fatalf("second open registration should be closed: %q", got)
+	}
+	if count, err := repos.User.Count(ctx); err != nil || count != 21 {
+		t.Fatalf("count=%d err=%v", count, err)
+	}
+	if err := bot.openRegistration(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := register(9212, "second"); !strings.Contains(got, "注册并绑定成功") {
+		t.Fatalf("unlimited quota rejected registration: %q", got)
 	}
 }
 

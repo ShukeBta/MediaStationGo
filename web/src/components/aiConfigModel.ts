@@ -28,3 +28,37 @@ export function readAIOptions(extra: string | undefined, provider = 'openai'): R
 export function aiUsesKeylessLocalService(provider: string, extra: string | undefined): boolean {
   return isAIProvider(provider) && readAIOptions(extra, provider).protocol === 'ollama'
 }
+
+export function getAIModelFieldHint(
+  baseURL: string,
+  options: { protocol: string; provider?: unknown },
+  provider: string,
+): string {
+  if (options.protocol !== 'openai' && options.protocol !== 'responses') {
+    return '填写服务商提供或本地已安装的模型 ID'
+  }
+  const effectiveProvider = String(options.provider || provider).trim().toLowerCase()
+  if (effectiveProvider === 'openai' && usesOfficialOpenAIEndpoint(baseURL)) {
+    return '可留空使用服务端配置；官方默认 gpt-6-luna'
+  }
+  return '建议填写当前服务端点支持的模型 ID'
+}
+
+// Keep this hint aligned with the backend's supported Luna default endpoints.
+const OPENAI_LUNA_HOSTS = new Set([
+  'api.openai.com',
+  'us.api.openai.com', 'eu.api.openai.com', 'au.api.openai.com',
+  'in.api.openai.com', 'jp.api.openai.com',
+])
+
+function usesOfficialOpenAIEndpoint(baseURL: string): boolean {
+  const endpoint = baseURL.trim()
+  if (!endpoint) return true
+  try {
+    const url = new URL(endpoint)
+    return url.protocol === 'https:' && OPENAI_LUNA_HOSTS.has(url.hostname) &&
+      !url.port && !url.username && !url.password
+  } catch {
+    return false
+  }
+}

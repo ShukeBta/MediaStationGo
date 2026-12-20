@@ -3,7 +3,6 @@ import toast from 'react-hot-toast'
 
 import { adminAPI } from '../api/admin'
 import { libraryAPI } from '../api/library'
-import { licenseAPI, type LicenseStatus } from '../api/license'
 import { getUserPermissions, resetUserPermissions, updateUserPermissions } from '../api/permission'
 import type { Library, User, UserPermission } from '../types'
 import { confirmAction } from '../components/confirmAction'
@@ -17,7 +16,6 @@ import { AdminUsersTable } from './AdminUsersTable'
 export function AdminUsersPanel() {
   const [users, setUsers] = useState<User[]>([])
   const [libraries, setLibraries] = useState<Library[]>([])
-  const [licenseStatus, setLicenseStatus] = useState<LicenseStatus | null>(null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [editingID, setEditingID] = useState<string | null>(null)
@@ -34,25 +32,13 @@ export function AdminUsersPanel() {
   const [updatingAdultContentID, setUpdatingAdultContentID] = useState<string | null>(null)
   const [historyUser, setHistoryUser] = useState<User | null>(null)
   const refresh = async () => {
-    const [nextUsers, nextLicense] = await Promise.all([
-      adminAPI.listUsers(),
-      licenseAPI.status().catch(() => null),
-    ])
-    setUsers(nextUsers)
-    setLicenseStatus(nextLicense)
+    setUsers(await adminAPI.listUsers())
   }
   useEffect(() => {
     refresh().catch(() => undefined)
     const timer = window.setInterval(() => refresh().catch(() => undefined), 10000)
     return () => window.clearInterval(timer)
   }, [])
-
-  const unlimitedUsers =
-    licenseStatus?.active === true &&
-    (licenseStatus.unlimited_users === true || licenseStatus.max_users == null)
-  const maxUsers = unlimitedUsers ? null : (licenseStatus?.max_users ?? 20)
-  const userLimitReached = maxUsers != null && users.length >= maxUsers
-  const userLimitLabel = unlimitedUsers ? '不限制' : String(maxUsers)
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault()
@@ -64,7 +50,7 @@ export function AdminUsersPanel() {
       await refresh()
     } catch (err: unknown) {
       const msg =
-        userCreateErrorMessage(err) ??
+        (err as { response?: { data?: { error?: string } } })?.response?.data?.error ??
         '添加用户失败'
       toast.error(msg)
     }
@@ -269,10 +255,8 @@ export function AdminUsersPanel() {
     <div className="space-y-6">
       <AdminUsersForm
         usersCount={users.length}
-        userLimitLabel={userLimitLabel}
         username={username}
         password={password}
-        userLimitReached={userLimitReached}
         onUsernameChange={setUsername}
         onPasswordChange={setPassword}
         onSubmit={handleCreate}
@@ -335,13 +319,4 @@ export function AdminUsersPanel() {
       )}
     </div>
   )
-}
-
-function userCreateErrorMessage(err: unknown): string | undefined {
-  const data = (err as { response?: { data?: { error?: string; max_users?: number } } })?.response?.data
-  if (!data?.error) return undefined
-  if (data.error === 'user limit reached' && data.max_users != null) {
-    return `用户数量已达到授权上限：${data.max_users} 人`
-  }
-  return data.error
 }

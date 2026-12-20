@@ -74,6 +74,8 @@ jobs:
     needs: [backend, frontend]
     steps:
       - uses: actions/checkout@v4
+      - name: Check container user selection
+        run: sh scripts/tests/test-container-entrypoint.sh
       - name: Validate single-image compose
         run: docker compose -f docker-compose.simple.yml config --quiet
       - name: Validate tier 1 compose

@@ -43,6 +43,8 @@ func TestBotRedeemRegisterRequiresAllowedTelegramUser(t *testing.T) {
 func TestBotRedeemRegisterCodeCreatesOnlyOneAccount(t *testing.T) {
 	ctx := context.Background()
 	repos, bot := newBotTestService(t)
+	const existing = 20
+	seedAccountLimitUsers(t, repos, existing)
 	code, err := bot.generateCode(ctx, model.RegistrationCodeRegister, 30, 0, "")
 	if err != nil {
 		t.Fatal(err)
@@ -70,8 +72,8 @@ func TestBotRedeemRegisterCodeCreatesOnlyOneAccount(t *testing.T) {
 	if err := repos.DB.Model(&model.User{}).Count(&users).Error; err != nil {
 		t.Fatal(err)
 	}
-	if users != 1 {
-		t.Fatalf("one register code must create exactly one user, got %d", users)
+	if users != existing+1 {
+		t.Fatalf("one register code must create exactly one additional user, got %d users", users)
 	}
 	if binding := bot.telegramBinding(ctx, 9202); binding != nil {
 		t.Fatal("second telegram user must not be bound by an already-used register code")

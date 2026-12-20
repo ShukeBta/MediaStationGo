@@ -48,13 +48,14 @@ type SchedulerService struct {
 	cacheDir         string
 	now              func() time.Time
 
-	mu        sync.Mutex
-	stopCh    chan struct{}
-	jobs      []*scheduledJob
-	runCtx    context.Context
-	runCancel context.CancelFunc
-	runWG     sync.WaitGroup
-	stopped   bool
+	mu           sync.Mutex
+	stopCh       chan struct{}
+	jobs         []*scheduledJob
+	runCtx       context.Context
+	runCancel    context.CancelFunc
+	detachParent func() bool
+	workers      sync.WaitGroup // scheduler loops and admitted runs; additions are guarded by mu
+	stopped      bool
 }
 
 var (
@@ -181,10 +182,12 @@ func (s *SchedulerService) Start(ctx context.Context) {
 		},
 	}
 	jobs := append([]*scheduledJob(nil), s.jobs...)
-	s.mu.Unlock()
+	// Reserve every loop before unlocking so Stop cannot overtake dispatch.
+	s.workers.Add(len(jobs))
 	if s.runCancel != nil {
-		context.AfterFunc(ctx, s.runCancel)
+		s.detachParent = context.AfterFunc(ctx, s.runCancel)
 	}
+	s.mu.Unlock()
 	for _, j := range jobs {
 		initialDelay := 15 * time.Second
 		if j.name == "library_scan" || j.name == "organize_source" || j.name == "tmdb_episode_recheck" || j.name == "tmdb_snapshot_backfill" {
@@ -195,23 +198,30 @@ func (s *SchedulerService) Start(ctx context.Context) {
 		} else if j.name == "adult_discover_refresh" {
 			initialDelay = nextAdultDiscoverRefreshDelay(s.currentTime())
 		}
-		go s.loopWithInitialDelay(ctx, j, initialDelay)
+		go func() {
+			defer s.workers.Done()
+			s.loopWithInitialDelay(ctx, j, initialDelay)
+		}()
 	}
 }
 
-// Stop signals every job loop to exit on the next tick.
+// Stop cancels recurring and manually triggered jobs, then waits for their
+// loops and in-flight runs to finish using the scheduler's dependencies.
 func (s *SchedulerService) Stop() {
 	s.mu.Lock()
-	s.stopped = true
-	if s.runCancel != nil {
-		s.runCancel()
-	}
-	select {
-	case <-s.stopCh:
-		// already closed
-	default:
-		close(s.stopCh)
+	if !s.stopped {
+		s.stopped = true
+		if s.detachParent != nil {
+			s.detachParent()
+			s.detachParent = nil
+		}
+		if s.runCancel != nil {
+			s.runCancel()
+		}
+		if s.stopCh != nil {
+			close(s.stopCh)
+		}
 	}
 	s.mu.Unlock()
-	s.runWG.Wait()
+	s.workers.Wait()
 }

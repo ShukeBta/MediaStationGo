@@ -23,14 +23,9 @@ func (a *AIService) resolveRuntimeConfig(ctx context.Context) aiRuntimeConfig {
 		APIBase:  strings.TrimSpace(a.cfg.AI.APIBase), APIKey: strings.TrimSpace(a.cfg.AI.APIKey),
 		Model: strings.TrimSpace(a.cfg.AI.Model),
 	}
-	// File defaults belong to OpenAI, not a different selected provider.
-	if out.Provider != "openai" {
-		if out.APIBase == defaultAIBase("openai", "openai") {
-			out.APIBase = ""
-		}
-		if out.Model == "gpt-4o-mini" {
-			out.Model = ""
-		}
+	// Do not carry the OpenAI file default URL into another provider.
+	if out.Provider != "openai" && out.APIBase == defaultAIBase("openai", "openai") {
+		out.APIBase = ""
 	}
 	if a.apiConfig != nil {
 		resolved, err := a.apiConfig.Resolve(ctx, out.Provider)
@@ -75,14 +70,7 @@ func (a *AIService) resolveRuntimeConfig(ctx context.Context) aiRuntimeConfig {
 		out.APIBase = defaultAIBase(out.Provider, out.Protocol)
 	}
 	if out.Model == "" {
-		switch out.Provider {
-		case "openai":
-			out.Model = "gpt-4o-mini"
-		case "deepseek":
-			out.Model = "deepseek-chat"
-		case "qwen":
-			out.Model = "qwen-plus"
-		}
+		out.Model = defaultAIModel(out)
 	}
 	out.Enabled = out.Enabled && (out.APIKey != "" || out.Protocol == "ollama")
 	return out

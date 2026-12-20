@@ -14,7 +14,6 @@ type Config struct {
 	FlareSolverr   FlareSolverrConfig   `mapstructure:"flaresolverr"`
 	ApiConfig      ApiConfigConfig      `mapstructure:"api_config"`
 	Organizer      OrganizerConfig      `mapstructure:"organizer"`
-	License        LicenseConfig        `mapstructure:"license"`
 	ResourceImport ResourceImportConfig `mapstructure:"resource_import"`
 }
 
@@ -159,13 +158,6 @@ type AIConfig struct {
 	Model         string `mapstructure:"model"`
 	Timeout       int    `mapstructure:"timeout"`
 	MaxConcurrent int    `mapstructure:"max_concurrent"`
-}
-
-// LicenseConfig configures the optional MediaStationGo license server bridge.
-type LicenseConfig struct {
-	ServerURL  string `mapstructure:"server_url"`
-	HMACSecret string `mapstructure:"hmac_secret"`
-	PublicKey  string `mapstructure:"public_key"`
 }
 
 // OrganizerConfig 配置媒体文件智能分类整理。

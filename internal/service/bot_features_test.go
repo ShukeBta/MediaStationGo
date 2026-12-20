@@ -52,22 +52,28 @@ func TestRenewExpiry(t *testing.T) {
 	}
 }
 
-func TestCapacityRemaining(t *testing.T) {
-	cases := []struct {
-		name string
-		c    capacityInfo
-		want int64
+func TestOpenRegistrationRemaining(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		state   openRegState
+		slots   int
+		limited bool
+		text    string
 	}{
-		{"license only", capacityInfo{UsedUsers: 5, MaxUsers: 20}, 15},
-		{"quota tighter", capacityInfo{UsedUsers: 5, MaxUsers: 100, OpenRegLimit: 10, OpenRegUsed: 3}, 7},
-		{"license tighter", capacityInfo{UsedUsers: 95, MaxUsers: 100, OpenRegLimit: 50, OpenRegUsed: 0}, 5},
-		{"full", capacityInfo{UsedUsers: 20, MaxUsers: 20}, 0},
-		{"quota exhausted", capacityInfo{UsedUsers: 1, MaxUsers: 100, OpenRegLimit: 5, OpenRegUsed: 5}, 0},
-	}
-	for _, tc := range cases {
-		if got := tc.c.Remaining(); got != tc.want {
-			t.Errorf("%s: Remaining()=%d want %d", tc.name, got, tc.want)
-		}
+		{"closed", openRegState{}, 0, true, "0 人"},
+		{"unlimited", openRegState{OpenRegOn: true, OpenRegUsed: 200}, 0, false, "不限"},
+		{"available", openRegState{OpenRegOn: true, OpenRegLimit: 50, OpenRegUsed: 3}, 47, true, "47 人"},
+		{"exhausted", openRegState{OpenRegOn: true, OpenRegLimit: 2, OpenRegUsed: 2}, 0, true, "0 人"},
+		{"over quota", openRegState{OpenRegOn: true, OpenRegLimit: 2, OpenRegUsed: 3}, 0, true, "0 人"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if slots, limited := tc.state.remaining(); slots != tc.slots || limited != tc.limited {
+				t.Errorf("remaining() = %d,%t; want %d,%t", slots, limited, tc.slots, tc.limited)
+			}
+			if text := tc.state.remainingText(); text != tc.text {
+				t.Errorf("remainingText() = %q, want %q", text, tc.text)
+			}
+		})
 	}
 }
 

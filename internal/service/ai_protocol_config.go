@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -100,4 +101,47 @@ func defaultAIBase(provider, protocol string) string {
 		return "https://dashscope.aliyuncs.com/compatible-mode/v1"
 	}
 	return "https://api.openai.com/v1"
+}
+
+const openAILunaModel = "gpt-6-luna"
+
+// An OpenAI-compatible protocol does not mean the request goes to OpenAI:
+// a gateway may use the same model IDs with different parameter support.
+func usesOpenAIAPI(cfg aiRuntimeConfig) bool {
+	if cfg.Provider != "openai" || aiCredentialFamily(cfg.Protocol) != "openai" {
+		return false
+	}
+	u, err := url.Parse(cfg.APIBase)
+	if err != nil || u.Scheme != "https" || u.User != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	if actual := strings.ToLower(u.Host); actual != host && actual != host+":443" {
+		return false
+	}
+	// Allow only the OpenAI endpoints documented to provide Luna over the
+	// supported text APIs, including data-residency endpoints.
+	switch host {
+	case "api.openai.com", "us.api.openai.com", "eu.api.openai.com", "au.api.openai.com", "in.api.openai.com", "jp.api.openai.com":
+		return true
+	default:
+		return false
+	}
+}
+
+func defaultAIModel(cfg aiRuntimeConfig) string {
+	switch cfg.Provider {
+	case "openai":
+		if usesOpenAIAPI(cfg) {
+			return openAILunaModel
+		}
+		// Keep the previous fallback on custom OpenAI-compatible gateways.
+		return "gpt-4o-mini"
+	case "deepseek":
+		return "deepseek-chat"
+	case "qwen":
+		return "qwen-plus"
+	default:
+		return ""
+	}
 }

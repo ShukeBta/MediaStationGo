@@ -26,7 +26,6 @@ import (
 
 	"github.com/ShukeBta/MediaStationGo/internal/config"
 	"github.com/ShukeBta/MediaStationGo/internal/database"
-	"github.com/ShukeBta/MediaStationGo/internal/handler"
 	"github.com/ShukeBta/MediaStationGo/internal/repository"
 	"github.com/ShukeBta/MediaStationGo/internal/service"
 )
@@ -76,12 +75,16 @@ func main() {
 		}
 	}
 
-	db, err := database.Open(cfg, logger)
+	db, err := database.OpenForStartup(cfg, logger)
 	if err != nil {
 		logger.Fatal("database open failed", zap.Error(err))
 	}
-	if err := waitForDatabase(db, logger); err != nil {
-		logger.Fatal("database not ready", zap.Error(err))
+	if readyErr := waitForDatabaseUntilSignal(db, logger); readyErr != nil {
+		if errors.Is(readyErr, context.Canceled) {
+			logger.Info("shutdown requested while waiting for database")
+			return
+		}
+		logger.Fatal("database not ready", zap.Error(readyErr))
 	}
 	if err := database.AutoMigrate(db); err != nil {
 		logger.Fatal("auto-migrate failed", zap.Error(err))
@@ -157,12 +160,12 @@ func main() {
 		}
 	}()
 	go services.Boot()
-	go handler.RunLicenseHeartbeatLoop(services.Context(), services)
 	go services.TelegramBot.StartPolling(context.Background())
 
 	// Graceful shutdown.
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	defer signal.Stop(stop)
 	<-stop
 	logger.Info("shutdown requested")
 

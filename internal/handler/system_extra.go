@@ -30,6 +30,9 @@ func listSystemConfigHandler(svc *service.Container) gin.HandlerFunc {
 		role, _ := c.Get(middleware.CtxUserRole)
 		out := make([]model.Setting, 0, len(rows))
 		for _, s := range rows {
+			if isRetiredLicenseSetting(s.Key) {
+				continue
+			}
 			if role != "admin" && !isPublicSystemConfigKey(s.Key) {
 				s.Value = "********"
 			}
@@ -129,15 +132,6 @@ func schemaHandler(_ *service.Container) gin.HandlerFunc {
 						{"key": "qbittorrent.username", "type": "text"},
 						{"key": "qbittorrent.password", "type": "text"},
 						{"key": "qbittorrent.savepath", "type": "text"},
-					},
-				},
-				{
-					"key":   "license",
-					"label": "授权服务",
-					"items": []gin.H{
-						{"key": "license.server_url", "type": "text", "label": "License Server 地址"},
-						{"key": "license.public_key", "type": "text", "label": "Ed25519 验签公钥"},
-						{"key": "license.hmac_secret", "type": "text", "label": "HMAC 签名密钥（旧版兼容）"},
 					},
 				},
 				{

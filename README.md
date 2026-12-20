@@ -49,23 +49,7 @@ MediaStationGo 是一个自托管媒体管理系统，面向 NAS、小主机、�
 - 
 - [Telegram MediaStationGo交流群](https://t.me/MediaStationGo)
 
-## 关于MediaStationGo多用户授权码
-
- 获得方式：
-
- 1、通过[爱发电](https://ifdian.net/a/shuke)获得
- 
- 2、提交Inssues
- 
- 3、提交PR贡献
- 
- 4、L站积分兑换
-
- 5、公益服向管理申请即可获得
-
- 所有爱发电收益也将会拿来维持Mgo项目的维护与更新迭代以及招募更多想参与Mgo项目的技术大神们来参与
-
- &暂无其他获取方式
+所有爱发电收益也将会拿来维持Mgo项目的维护与更新迭代以及招募更多想参与Mgo项目的技术大神们来参与
 
  禁止在国内任何平台对Mgo项目进行提起宣传
 
@@ -81,11 +65,14 @@ MediaStationGo 是一个自托管媒体管理系统，面向 NAS、小主机、�
 
 ## 快速开始
 
+自托管实例无需连接 MgoSever 或输入激活码，账号总数不设 20 人上限。用户仍须登录；管理员设置的注册开关、注册名额、注册码和媒体库权限继续生效。
+
 最推荐使用 Docker Compose。仓库提供四份独立完整模板，全部不依赖 `.env`。想最省心就下载单镜像档（SQLite，只有一个镜像）；只需要按需修改访问端口、媒体目录、下载目录和可选硬件设备。需要多用户/高并发再选第一档起的 PostgreSQL 档位。
 
 ```bash
 mkdir -p MediaStationGo
 cd MediaStationGo
+mkdir -p media downloads  # 使用模板的默认路径时；已有 NAS 目录请改挂载源
 # 最省心：单镜像 + SQLite，只启动一个容器
 curl -fsSL https://raw.githubusercontent.com/ShukeBta/MediaStationGo/main/docker-compose.simple.yml -o docker-compose.yml
 # 或第一档：PostgreSQL（多用户/高并发更稳）
@@ -114,6 +101,10 @@ GHCR：ghcr.io/shukebta/mediastation-go:latest
 Docker Hub 备用：shukbet/mediastationgo:latest
 ```
 
+### 容器文件权限
+
+默认模板由入口脚本准备挂载目录权限，再按 `PUID` / `PGID` 运行。若 NAS 要求容器从启动时就是非 root，可在 `mediastation-go` 服务指定 `user: "1000:1000"`（按宿主机实际 UID:GID 修改）。此时请删除 `PUID`、`PGID` 或让它们与 `user` 一致；脚本不会遍历或更改目录所有权。请提前用该身份可访问的宿主机路径挂载：`data` 和 `cache` 必须可写；扫描和播放需要媒体目录可读，整理和下载功能还需要对应目录可写。不要靠开放所有目录权限来绕过配置问题。
+
 ## 部署档位
 
 MediaStationGo 推荐按机器资源和用户规模选择部署档位。每份 Compose 文件都是完整文件，不需要再叠加多个 `-f`。想一个镜像跑起来就选单镜像档（SQLite）；需要多用户 / 高并发时再用 PostgreSQL 三档。Redis 和 OpenSearch 是增强组件，不替代 PostgreSQL。
@@ -132,6 +123,7 @@ MediaStationGo 推荐按机器资源和用户规模选择部署档位。每份 C
 ```bash
 mkdir -p MediaStationGo
 cd MediaStationGo
+mkdir -p media downloads  # 使用模板的默认路径时；已有 NAS 目录请改挂载源
 curl -fsSL https://raw.githubusercontent.com/ShukeBta/MediaStationGo/main/docker-compose.simple.yml -o docker-compose.yml
 docker compose up -d
 ```
@@ -180,6 +172,7 @@ volumes:
 ```bash
 mkdir -p MediaStationGo
 cd MediaStationGo
+mkdir -p media downloads  # 使用模板的默认路径时；已有 NAS 目录请改挂载源
 curl -fsSL https://raw.githubusercontent.com/ShukeBta/MediaStationGo/main/docker-compose.yml -o docker-compose.yml
 docker compose up -d
 ```
@@ -199,6 +192,7 @@ docker compose up -d
 ```bash
 mkdir -p MediaStationGo
 cd MediaStationGo
+mkdir -p media downloads  # 使用模板的默认路径时；已有 NAS 目录请改挂载源
 curl -fsSL https://raw.githubusercontent.com/ShukeBta/MediaStationGo/main/docker-compose.standard.yml -o docker-compose.yml
 docker compose up -d
 ```
@@ -212,6 +206,7 @@ Redis 数据目录是 `./redis`。它主要保存缓存，通常可重建；真�
 ```bash
 mkdir -p MediaStationGo
 cd MediaStationGo
+mkdir -p media downloads  # 使用模板的默认路径时；已有 NAS 目录请改挂载源
 curl -fsSL https://raw.githubusercontent.com/ShukeBta/MediaStationGo/main/docker-compose.search.yml -o docker-compose.yml
 docker compose up -d
 ```

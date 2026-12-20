@@ -5,8 +5,6 @@ import "github.com/spf13/viper"
 const (
 	defaultDatabaseMaxOpenConns         = 4
 	defaultDatabaseMaxIdleConns         = 2
-	defaultLicenseServerURL             = "https://mgosever.3jzs.com"
-	defaultLicensePublicKey             = "MCowBQYDK2VwAyEABRXnXy+urjrbKit6Yu/HiezWgP0NdsZW3tsegJWRrtI="
 	defaultWindowsUpdateDownloadSources = "https://gh-proxy.com/,https://ghfast.top/,https://gh.ddlc.top/,https://gh.xmly.dev/,https://proxy.vvvv.ee/,https://cors.isteed.cc/,https://ghproxy.cxkpro.top/"
 )
 
@@ -67,7 +65,8 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("ai.provider", "openai")
 	v.SetDefault("ai.protocol", "")
 	v.SetDefault("ai.api_base", "https://api.openai.com/v1")
-	v.SetDefault("ai.model", "gpt-4o-mini")
+	// Resolve an unset model after database overrides select the provider and endpoint.
+	v.SetDefault("ai.model", "")
 	v.SetDefault("ai.timeout", 30)
 	v.SetDefault("ai.max_concurrent", 3)
 
@@ -125,10 +124,6 @@ func setDefaults(v *viper.Viper) {
 	// API Config 默认设置
 	v.SetDefault("api_config.auto_encrypt", true)
 	v.SetDefault("api_config.default_timeout", 30)
-
-	v.SetDefault("license.server_url", defaultLicenseServerURL)
-	v.SetDefault("license.hmac_secret", "")
-	v.SetDefault("license.public_key", defaultLicensePublicKey)
 
 	v.SetDefault("resource_import.enabled", false)
 	v.SetDefault("resource_import.pipeline_url", "")

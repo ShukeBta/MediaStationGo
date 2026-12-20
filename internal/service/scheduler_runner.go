@@ -146,22 +146,24 @@ func (s *SchedulerService) beginRun(ctx context.Context, j *scheduledJob) (conte
 	if j.running {
 		return ctx, nil, ErrSchedulerJobAlreadyRunning
 	}
-	finish := func() {}
+	release := func() {}
 	if j.name == "library_scan" && s.scanner != nil {
 		var ok bool
-		ctx, finish, ok = s.scanner.TryReserveLocalScan(ctx)
+		ctx, release, ok = s.scanner.TryReserveLocalScan(ctx)
 		if !ok {
 			return ctx, nil, ErrLocalScanAlreadyRunning
 		}
 	}
 	j.running = true
 	j.started = s.currentTime()
-	s.runWG.Add(1)
-	return ctx, finish, nil
+	s.workers.Add(1)
+	return ctx, func() {
+		release()
+		s.workers.Done()
+	}, nil
 }
 
 func (s *SchedulerService) runReserved(ctx context.Context, j *scheduledJob) (err error) {
-	defer s.runWG.Done()
 	if s.runCtx != nil {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithCancel(ctx)

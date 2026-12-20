@@ -74,7 +74,11 @@ func buildAIRequest(ctx context.Context, cfg aiRuntimeConfig, system string, his
 	payload := map[string]any{"model": cfg.Model}
 	switch cfg.Protocol {
 	case "openai":
-		payload["messages"], payload["temperature"] = withSystem, temperature
+		payload["messages"] = withSystem
+		// Luna uses default reasoning; a custom sampling temperature is unsupported.
+		if cfg.Model != openAILunaModel || !usesOpenAIAPI(cfg) {
+			payload["temperature"] = temperature
+		}
 	case "responses":
 		payload["instructions"], payload["input"], payload["store"] = system, messages, false
 	case "anthropic":

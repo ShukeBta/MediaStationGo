@@ -79,11 +79,14 @@ It helps you:
 
 ## Quick Start
 
+Self-hosted instances do not require MgoSever activation. There is no server-wide account limit. Users must still sign in, and administrators retain control over registration, sign-up quotas, registration codes, and library access.
+
 Docker Compose is the recommended path. Beginners do not need `.env`, bare-metal binaries, or source builds. Use the single-image SQLite template if you want the smallest possible setup.
 
 ```bash
 mkdir -p MediaStationGo
 cd MediaStationGo
+mkdir -p media downloads  # For the default paths; point mounts at existing NAS folders instead if appropriate.
 # Simplest option: one MediaStationGo container + SQLite
 curl -fsSL https://raw.githubusercontent.com/ShukeBta/MediaStationGo/main/docker-compose.simple.yml -o docker-compose.yml
 # Or tier 1: MediaStationGo + PostgreSQL
@@ -122,6 +125,10 @@ Password: admin123
 The repository `docker-compose.yml` is the lightweight recommended template: no `.env` required, and by default it only starts `MediaStationGo + PostgreSQL`. This is the best starting point for most NAS users.
 
 If you already have an older `./data/mediastation.db`, the first start with the new compose file automatically imports it into PostgreSQL. Keep `./data`; it still stores the JWT secret, runtime data, and the old SQLite migration source.
+
+### Container file permissions
+
+By default the entrypoint starts as root, prepares volume ownership, and runs the app as `PUID`/`PGID`. To run unprivileged from the start, set `user: "1000:1000"` (substitute your UID:GID) on the `mediastation-go` service. Remove `PUID` and `PGID` or set them to match. In this mode the entrypoint does not traverse volumes or change their ownership. Prepare host directories first: data and cache must be writable; playback needs read access to media, and organizing or downloading requires write access to the relevant mounts.
 
 ### Deployment modes
 

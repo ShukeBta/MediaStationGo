@@ -10,6 +10,6 @@ export interface JobStatus {
 }
 
 export const schedulerAPI = {
-  status: () => api.get<{ jobs: JobStatus[] }>('/admin/scheduler').then((r) => r.data.jobs),
+  status: (signal?: AbortSignal) => api.get<{ jobs: JobStatus[] }>('/admin/scheduler', { signal }).then((r) => r.data.jobs),
   run: (name: string) => api.post(`/admin/scheduler/${name}/run`).then((r) => r.data),
 }

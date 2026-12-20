@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -38,61 +37,58 @@ func newAuthTestServices(t *testing.T) (*repository.Container, *AuthService, *Pr
 	return repos, auth, profile, permissions
 }
 
-func TestRegisterRejectsMoreThanTwentyUsers(t *testing.T) {
-	ctx := context.Background()
-	repos, auth, _, _ := newAuthTestServices(t)
-	for i := 0; i < MaxUsers; i++ {
-		if err := repos.User.Create(ctx, &model.User{
-			Username:     fmt.Sprintf("user-%02d", i),
-			PasswordHash: "hash",
-			Role:         "user",
-			Tier:         "free",
-		}); err != nil {
-			t.Fatal(err)
+// seedAccountLimitUsers preloads a normal installation (including an admin)
+// without bcrypt work for each fixture.
+func seedAccountLimitUsers(t *testing.T, repos *repository.Container, n int) {
+	t.Helper()
+	users := make([]model.User, n)
+	for i := range users {
+		role := "user"
+		if i == 0 {
+			role = "admin"
 		}
+		users[i] = model.User{Username: fmt.Sprintf("existing-%03d", i), PasswordHash: "fixture", Role: role, Tier: "free", IsActive: true}
 	}
-
-	_, _, err := auth.Register(ctx, "overflow", "password")
-	if !errors.Is(err, ErrUserLimitReached) {
-		t.Fatalf("expected ErrUserLimitReached, got %v", err)
+	if err := repos.DB.WithContext(t.Context()).CreateInBatches(&users, 30).Error; err != nil {
+		t.Fatal(err)
 	}
 }
 
-func TestRegisterUsesLicensedUserLimit(t *testing.T) {
-	ctx := context.Background()
-	repos, auth, _, _ := newAuthTestServices(t)
-	maxUsers := 25
-	state := LicenseActivationState{Valid: true, LicenseType: "plus", MaxUsers: &maxUsers}
-	raw, _ := json.Marshal(state)
-	if err := repos.Setting.Set(ctx, LicenseSettingActivation, string(raw)); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < OpenSourceUserLimit; i++ {
-		if err := repos.User.Create(ctx, &model.User{
-			Username:     fmt.Sprintf("licensed-%02d", i),
-			PasswordHash: "hash",
-			Role:         "user",
-			Tier:         "free",
-		}); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	if _, _, err := auth.Register(ctx, "extra", "password"); err != nil {
-		t.Fatalf("licensed user limit should allow user 21: %v", err)
-	}
-}
-
-func TestLicensedMaxUsersCanBeUnlimited(t *testing.T) {
-	ctx := context.Background()
-	repos, _, _, _ := newAuthTestServices(t)
-	state := LicenseActivationState{Valid: true, LicenseType: "enterprise", UnlimitedUsers: true}
-	raw, _ := json.Marshal(state)
-	if err := repos.Setting.Set(ctx, LicenseSettingActivation, string(raw)); err != nil {
-		t.Fatal(err)
-	}
-	if got := LicensedMaxUsers(ctx, repos); got <= 1_000_000 {
-		t.Fatalf("unlimited license should return a very high limit, got %d", got)
+func TestRegisterWithoutLicenseOrGlobalUserLimit(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		existing int
+		legacy   string
+	}{
+		{"fresh install", 20, ""},
+		{"upgrade with old restricted activation", 100, `{"valid":true,"max_users":2}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			repos, auth, _, _ := newAuthTestServices(t)
+			if tc.legacy != "" {
+				if err := repos.Setting.Set(ctx, "license.activation", tc.legacy); err != nil {
+					t.Fatal(err)
+				}
+			}
+			seedAccountLimitUsers(t, repos, tc.existing)
+			u, _, err := auth.Register(ctx, "new-viewer", "test-password")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if u.Role != "user" {
+				t.Fatalf("unexpected role: %s", u.Role)
+			}
+			if _, _, err := auth.Register(ctx, "new-viewer", "test-password"); !errors.Is(err, ErrUsernameTaken) {
+				t.Fatalf("duplicate username should still be rejected: %v", err)
+			}
+			if count, err := repos.User.Count(ctx); err != nil || count != int64(tc.existing+1) {
+				t.Fatalf("account count = %d, err = %v", count, err)
+			}
+			if value, err := repos.Setting.Get(ctx, "license.activation"); err != nil || value != tc.legacy {
+				t.Fatal("registration changed a legacy setting", err)
+			}
+		})
 	}
 }
 

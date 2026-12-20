@@ -249,7 +249,4 @@ func (c *Container) closeServices() {
 	if c.SSEHub != nil {
 		c.SSEHub.Stop()
 	}
-	if c.Scheduler != nil {
-		c.Scheduler.Stop()
-	}
 }

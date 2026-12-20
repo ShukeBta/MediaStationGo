@@ -10,26 +10,17 @@ import (
 )
 
 func (s *TelegramBotService) replyCapacity(ctx context.Context) telegramCommandReply {
-	c := s.loadCapacity(ctx)
-	quota := "未开放"
-	if c.OpenRegOn {
-		if c.OpenRegLimit > 0 {
-			quota = fmt.Sprintf("已开放（%d/%d 名额）", c.OpenRegUsed, c.OpenRegLimit)
-		} else {
-			quota = "已开放（不限名额，受授权上限约束）"
-		}
+	c := s.loadOpenRegState(ctx)
+	used, err := s.repo.User.Count(ctx)
+	if err != nil {
+		return telegramCommandReply{Text: "读取用户数量失败，请稍后再试。"}
 	}
-	text := fmt.Sprintf("<b>容量 / 状态</b>\n\n授权上限：<b>%d</b> 人（随凭证授权实时变化）\n已用：<b>%d</b> 人\n剩余可注册：<b>%d</b> 人\n开注状态：<b>%s</b>",
-		c.MaxUsers, c.UsedUsers, c.Remaining(), quota)
+	text := fmt.Sprintf("<b>容量 / 状态</b>\n\n用户总数：<b>%d</b> 人（无总人数上限）\nBot 开注状态：<b>%s</b>\n本次剩余名额：<b>%s</b>", used, c.statusText(), c.remainingText())
 	return telegramCommandReply{Text: text, Buttons: [][]telegramInlineButton{{{Text: "⬅️ 返回菜单", Data: "menu_main"}}}}
 }
 
 func (s *TelegramBotService) replyOpenRegMenu(ctx context.Context) telegramCommandReply {
-	c := s.loadCapacity(ctx)
-	state := "未开放"
-	if c.OpenRegOn {
-		state = fmt.Sprintf("已开放（%d/%d）", c.OpenRegUsed, c.OpenRegLimit)
-	}
+	state := s.loadOpenRegState(ctx).statusText()
 	return telegramCommandReply{
 		Text: "<b>开注设置</b>\n当前：" + state + "\n选择要开放的名额：",
 		Buttons: [][]telegramInlineButton{

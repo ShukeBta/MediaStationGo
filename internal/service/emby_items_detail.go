@@ -208,11 +208,8 @@ func (e *EmbyService) ResumeItemsPage(ctx context.Context, userID string, startI
 	if limit <= 0 || limit > 500 {
 		limit = embyResumeItemsLimit
 	}
-	var hist []model.PlaybackHistory
-	if err := e.repo.DB.WithContext(ctx).
-		Where("user_id = ?", userID).
-		Where("NOT EXISTS (SELECT 1 FROM user_media_playback_preferences p WHERE p.user_id = ? AND p.media_id = playback_histories.media_id AND p.hidden_from_resume = ? AND p.deleted_at IS NULL)", userID, true).
-		Order("watched_at DESC, updated_at DESC, id DESC").Find(&hist).Error; err != nil {
+	hist, err := e.orderedResumeHistory(ctx, userID)
+	if err != nil {
 		return nil, err
 	}
 	if len(hist) == 0 {

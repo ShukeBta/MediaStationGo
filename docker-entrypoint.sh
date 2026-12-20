@@ -1,8 +1,17 @@
 #!/bin/sh
 set -eu
 
-run_uid="${PUID:-$(id -u mediastation 2>/dev/null || echo 1000)}"
-run_gid="${PGID:-$(id -g mediastation 2>/dev/null || echo 1000)}"
+# Docker --user / Compose user: already selected the process identity.
+# Only an entrypoint started as root can prepare ownership and drop privilege.
+current_uid="$(id -u)"
+if [ "$current_uid" = "0" ]; then
+  run_uid="${PUID:-$(id -u mediastation 2>/dev/null || echo 1000)}"
+  run_gid="${PGID:-$(id -g mediastation 2>/dev/null || echo 1000)}"
+else
+  current_gid="$(id -g)"
+  run_uid="${PUID:-$current_uid}"
+  run_gid="${PGID:-$current_gid}"
+fi
 
 case "$run_uid" in
   ''|*[!0-9]*)
@@ -17,6 +26,14 @@ case "$run_gid" in
     exit 1
     ;;
 esac
+
+if [ "$current_uid" != "0" ]; then
+  if [ "$run_uid:$run_gid" != "$current_uid:$current_gid" ]; then
+    echo "PUID/PGID ($run_uid:$run_gid) differ from the container user ($current_uid:$current_gid); remove them or match the container user." >&2
+    exit 1
+  fi
+  exec mediastation-go
+fi
 
 if [ "$run_uid" = "0" ]; then
   exec mediastation-go
