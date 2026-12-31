@@ -133,6 +133,11 @@ func ProtectedUserIDSet(ctx context.Context, repo *repository.Container) map[str
 	if err != nil {
 		return out
 	}
+	return parseProtectedUserIDs(raw)
+}
+
+func parseProtectedUserIDs(raw string) map[string]struct{} {
+	out := make(map[string]struct{})
 	for _, value := range strings.FieldsFunc(raw, func(r rune) bool {
 		return r == ',' || r == ';' || r == '，' || r == '；' || r == ' ' || r == '\n' || r == '\t'
 	}) {
