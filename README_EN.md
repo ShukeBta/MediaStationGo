@@ -22,7 +22,7 @@
   <img alt="Go" src="https://img.shields.io/badge/Go-1.25+-00ADD8?style=flat-square&logo=go&logoColor=white" />
   <img alt="React" src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=111827" />
   <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?style=flat-square&logo=docker&logoColor=white" />
-  <img alt="License" src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" />
+  <img alt="License: MIT + NO CLAUDE" src="https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-blue?style=flat-square" />
 </p>
 
 ---
@@ -582,16 +582,13 @@ If MediaStationGo saves you time, feel free to buy the author a bowl of noodles.
 
 ---
 
-## License and Non-Commercial Statement
+## License
 
-This project uses `GPL-3.0` as its base license. See [LICENSE](LICENSE).
+This version uses the custom **MIT + NO CLAUDE** license. Commercial use, modification, and closed-source distribution are permitted. Include the copyright and permission notices, including the NO CLAUDE condition, in all copies or substantial portions of the software.
 
-The maintainers also state and request:
+You may not provide any part of the software to Anthropic’s Claude models for training, fine-tuning, evaluation, or inference. This includes code review, analysis, or editing through Claude Code, APIs, or third-party integrations.
 
-- The project is intended for personal learning, home NAS, self-hosted media, non-commercial research, and community collaboration.
-- Without explicit written permission from the author, do not use this project or derivative versions for commercial resale, paid hosting, paid SaaS, pre-installed commercial devices, closed-source redistribution, or other profit-oriented commercial use.
-- For commercial cooperation, enterprise deployment, custom development, integrated redistribution, or commercial authorization, contact the author first.
-- If there is any interpretive difference between this README and the formal `GPL-3.0` license text, the code license is governed by [LICENSE](LICENSE); commercial usage should additionally obtain author permission.
+See [LICENSE](LICENSE) for the full terms. Third-party components and previously released versions retain their respective licenses.
 
 ---
 
