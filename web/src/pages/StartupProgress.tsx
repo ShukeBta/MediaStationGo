@@ -1,3 +1,4 @@
+import { pollStatus } from './pollStatus'
 import { useEffect, useState } from 'react'
 import { tasksAPI, type StartupStatus } from '../api/tasks'
 
@@ -5,16 +6,11 @@ export function useStartupStatus() {
   const [status, setStatus] = useState<StartupStatus | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
-    let active = true
-    const refresh = async () => {
-      try {
-        const next = await tasksAPI.startup()
-        if (active) { setStatus(next); setError('') }
-      } catch { if (active) setError('启动进度暂时无法读取，正在重试') }
-    }
-    void refresh()
-    const timer = window.setInterval(() => void refresh(), 3000)
-    return () => { active = false; window.clearInterval(timer) }
+    const poll = pollStatus(tasksAPI.startup, next => {
+      setStatus(next)
+      setError('')
+    }, () => setError('启动进度暂时无法读取，正在重试'), 3000)
+    return poll.stop
   }, [])
   return { status, error }
 }

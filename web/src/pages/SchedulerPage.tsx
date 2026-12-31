@@ -4,7 +4,7 @@ import toast from 'react-hot-toast'
 import { Clock, Play } from 'lucide-react'
 
 import { schedulerAPI, type JobStatus } from '../api/scheduler'
-import { pollSchedulerStatus } from './schedulerStatusPoll'
+import { pollStatus } from './pollStatus'
 import { StartupProgress, useStartupStatus } from './StartupProgress'
 
 const jobLabels: Record<string, string> = {
@@ -23,7 +23,7 @@ export function SchedulerPage() {
   const refresh = useRef<(() => Promise<void>) | null>(null)
 
   useEffect(() => {
-    const poll = pollSchedulerStatus(schedulerAPI.status, snapshot => {
+    const poll = pollStatus(schedulerAPI.status, snapshot => {
       setJobs(snapshot)
       setAwaitingStatus(names => names.size ? new Set() : names)
       setStatusError(false)

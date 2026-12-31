@@ -47,7 +47,7 @@ export interface StartupStatus {
 }
 
 export const tasksAPI = {
-	startup: () => api.get<StartupStatus>('/tasks/startup').then((r) => r.data),
+	startup: (signal?: AbortSignal) => api.get<StartupStatus>('/tasks/startup', { signal }).then((r) => r.data),
   snapshot: () => api.get<TasksSnapshot>('/tasks').then((r) => r.data),
   definitions: () => api.get<TaskDefinition[]>('/tasks/definitions').then(r => r.data),
   run: (key: string) => api.post(`/tasks/definitions/${encodeURIComponent(key)}/run`).then(r => r.data),

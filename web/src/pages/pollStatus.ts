@@ -1,10 +1,11 @@
 // A manual refresh (including one after a trigger) supersedes any older GET.
 // Periodic reads wait for the preceding read to finish instead of piling up on a slow NAS.
-export function pollSchedulerStatus<T>(
+export function pollStatus<T>(
   read: (signal: AbortSignal) => Promise<T>,
   receive: (status: T) => void,
   fail: (error: unknown) => void,
-  interval = 5000,
+  interval: number | null = 5000,
+  initialDelay = 0,
 ) {
   let request: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -22,11 +23,12 @@ export function pollSchedulerStatus<T>(
     } catch (error) {
       if (!current.signal.aborted) fail(error)
     } finally {
-      if (!current.signal.aborted) timer = setTimeout(() => void refresh(), interval)
+      if (!current.signal.aborted && interval !== null) timer = setTimeout(() => void refresh(), interval)
     }
   }
 
-  void refresh()
+  if (initialDelay > 0) timer = setTimeout(() => void refresh(), initialDelay)
+  else void refresh()
   return {
     refresh,
     stop() {

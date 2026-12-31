@@ -167,9 +167,9 @@ export const cloudAPI = {
       })
       .then((r) => r.data),
 
-  qrStart: (type: StorageType) =>
-    api.post<QRSession>(`/admin/cloud/${type}/qr/start`).then((r) => r.data),
+  qrStart: (type: StorageType, signal?: AbortSignal) =>
+    api.post<QRSession>(`/admin/cloud/${type}/qr/start`, undefined, { signal }).then((r) => r.data),
 
-  qrPoll: (type: StorageType, sess: QRSession) =>
-    api.post<QRStatus>(`/admin/cloud/${type}/qr/poll`, sess).then((r) => r.data),
+  qrPoll: (type: StorageType, sess: QRSession, signal?: AbortSignal) =>
+    api.post<QRStatus>(`/admin/cloud/${type}/qr/poll`, sess, { signal }).then((r) => r.data),
 }
