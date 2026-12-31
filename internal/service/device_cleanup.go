@@ -2,13 +2,17 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"go.uber.org/zap"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/ShukeBta/MediaStationGo/internal/model"
+	"github.com/ShukeBta/MediaStationGo/internal/repository"
 )
 
 // SweepInactiveUsers is kept for compatibility with the existing scheduler; it
@@ -31,14 +35,72 @@ func (s *DeviceService) SweepAccountCleanup(ctx context.Context) (int, error) {
 	}
 	removed := 0
 	for _, candidate := range candidates {
-		s.notify(ctx, candidate.UserID, fmt.Sprintf("⛔️ 账号 <b>%s</b> 未满足保号规则，已被清理。\n规则结果：%s\n如需恢复请联系管理员。", candidate.Username, candidate.Details))
-		s.log.Warn("account cleanup: deleting account", zap.String("user", candidate.Username), zap.String("details", candidate.Details))
-		_ = s.repo.UserDevice.DeleteByUser(ctx, candidate.UserID)
-		if err := s.repo.User.Delete(ctx, candidate.UserID); err == nil {
-			removed++
+		deleted, binding, err := s.deleteCleanupCandidate(ctx, candidate.UserID)
+		if err != nil {
+			return removed, fmt.Errorf("已清理 %d 个账号，删除失败: %w", removed, err)
+		}
+		if !deleted {
+			continue
+		}
+		removed++
+		s.log.Warn("account cleanup: deleted account", zap.String("user", candidate.Username), zap.String("details", candidate.Details))
+		text := fmt.Sprintf("⛔️ 账号 <b>%s</b> 未满足保号规则，已被清理。\n规则结果：%s\n如需恢复请联系管理员。", candidate.Username, candidate.Details)
+		if s.notifyCleanup == nil {
+			s.notify(ctx, candidate.UserID, text)
+		} else if binding != nil {
+			s.notifyCleanup(ctx, *binding, text)
 		}
 	}
 	return removed, nil
+}
+
+// Keep device deletion and User.Delete on the same transaction. The binding
+// disappears on deletion, so capture it here but send only after commit.
+func (s *DeviceService) deleteCleanupCandidate(ctx context.Context, id string) (bool, *model.TelegramBinding, error) {
+	var binding *model.TelegramBinding
+	deleted := false
+	err := s.repo.DB.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var user model.User
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&user, "id = ?", id).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !user.IsActive || user.Role == "admin" {
+			return nil
+		}
+		repos := repository.New(tx)
+		raw, err := repos.Setting.Get(ctx, SettingProtectedUserIDs)
+		if err != nil {
+			return err
+		}
+		if _, protected := parseProtectedUserIDs(raw)[id]; protected {
+			return nil
+		}
+		if s.notifyCleanup != nil {
+			var target model.TelegramBinding
+			err := tx.Where("user_id = ?", id).First(&target).Error
+			if err == nil {
+				binding = &target
+			} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
+		}
+		if err := repos.UserDevice.DeleteByUser(ctx, id); err != nil {
+			return err
+		}
+		if err := repos.User.Delete(ctx, id); err != nil {
+			return err
+		}
+		deleted = true
+		return nil
+	})
+	if err != nil {
+		return false, nil, err
+	}
+	return deleted, binding, nil
 }
 
 type accountCleanupCandidate struct {

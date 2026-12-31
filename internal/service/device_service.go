@@ -24,7 +24,7 @@ import (
 //	   accounts only when none of the enabled keep rules match.
 //
 // Safeguards: admin / protected accounts are never auto disabled or deleted;
-// a Telegram notification is sent before a destructive action; every policy
+// cleanup notifications follow successful deletion; every policy
 // defaults to OFF.
 type DeviceService struct {
 	log      *zap.Logger
@@ -33,7 +33,8 @@ type DeviceService struct {
 
 	// notifyUser sends a Telegram message to the local user (resolved to their
 	// Telegram binding). Wired by the bot service; nil disables notifications.
-	notifyUser func(ctx context.Context, userID, text string)
+	notifyUser    func(ctx context.Context, userID, text string)
+	notifyCleanup func(context.Context, model.TelegramBinding, string)
 }
 
 // NewDeviceService constructs a DeviceService.

@@ -107,6 +107,10 @@ func (s *TelegramBotService) NotifyUserByID(ctx context.Context, userID, text st
 	if err := s.repo.DB.WithContext(ctx).Where("user_id = ?", userID).First(&binding).Error; err != nil {
 		return
 	}
+	s.notifyBinding(ctx, binding, text)
+}
+
+func (s *TelegramBotService) notifyBinding(ctx context.Context, binding model.TelegramBinding, text string) {
 	targetChatID := telegramPrivateChatIDFromBinding(binding)
 	if targetChatID == 0 {
 		return

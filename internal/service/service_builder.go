@@ -266,8 +266,9 @@ func (b *serviceContainerBuilder) initIdentityServices() {
 	b.c.TelegramBot = NewTelegramBotService(b.log, b.repos, b.c.Crypto, b.c.Auth)
 	b.c.TelegramBot.SetDeviceService(b.c.Device)
 	b.c.TelegramBot.SetBackupService(b.c.Backup)
-	// Device enforcement notifies users through their Telegram binding before destructive actions.
+	// Device enforcement notifies users through their Telegram binding while the account still exists.
 	b.c.Device.SetNotifier(b.c.TelegramBot.NotifyUserByID)
+	b.c.Device.notifyCleanup = b.c.TelegramBot.notifyBinding
 	b.c.ApiConfig = NewApiConfigService(b.cfg, b.log, b.repos, b.c.Crypto)
 	b.c.DownloadMgr = NewDownloadManager(b.log, b.repos, b.c.Crypto)
 	b.c.Notify = NewNotifyService(b.log, b.repos, b.c.Crypto)
