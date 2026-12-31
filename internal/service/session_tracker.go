@@ -70,6 +70,8 @@ type SessionTrackerService struct {
 	sessions       map[string]RealtimeSession
 	activity       map[string]time.Time
 	playbackEvents map[string]playbackEventSession
+	watchSamples   map[string]watchSample
+	watchPrunedAt  time.Time
 	now            func() time.Time
 }
 

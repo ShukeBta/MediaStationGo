@@ -27,6 +27,7 @@ func TestCleanupReadFailureAbortsWholeBatch(t *testing.T) {
 				}
 			}
 			for key, value := range map[string]string{
+				model.WatchTrackingSince:     "2020-01-01T00:00:00Z",
 				SettingAccountCleanupEnabled: "true",
 				SettingAccountCleanupRules:   `[{"type":"watch_hours","enabled":true,"min_hours":1},{"type":"signin_streak","enabled":true,"min_count":1}]`,
 			} {
@@ -34,7 +35,7 @@ func TestCleanupReadFailureAbortsWholeBatch(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			// Missing history and sign-in rows are valid zero values.
+			// Missing watch data and sign-in rows are valid zero values.
 			if got, err := device.PreviewAccountCleanup(ctx); err != nil || len(got) != 2 {
 				t.Fatalf("healthy preview: %v, %v", got, err)
 			}
@@ -52,7 +53,7 @@ func TestCleanupReadFailureAbortsWholeBatch(t *testing.T) {
 						db.AddError(fault)
 					}
 					return
-				case *model.PlaybackHistory:
+				case *model.WatchMinute:
 					if failure != "watch_hours" {
 						return
 					}

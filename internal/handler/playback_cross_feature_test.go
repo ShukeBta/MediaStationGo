@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestPlaybackProgressAndEventsShareAccessRuntimeAndInference(t *testing.T) {
@@ -135,4 +136,16 @@ func TestPlaybackProgressAndEventsShareAccessRuntimeAndInference(t *testing.T) {
 	}
 	counts("episode2", 1, 1)
 	counts("episode1", 1, 0)
+	var minutes int64
+	if err := db.Model(&model.WatchMinute{}).Count(&minutes).Error; err != nil || minutes != 0 {
+		t.Fatalf("seeks or inferred completions counted: %d, %v", minutes, err)
+	}
+	// A normal progression after a seek counts only the subsequent interval.
+	time.Sleep(1100 * time.Millisecond)
+	if code := post("/web/web", map[string]any{"position_ms": 61100, "session_id": "web"}); code != 204 {
+		t.Fatal(code)
+	}
+	if ms, err := repo.UserDevice.WatchedMillisSince(t.Context(), "user-1", time.Now().Add(-time.Minute)); err != nil || ms < 1000 || ms > 2000 {
+		t.Fatalf("web effective watch: %d, %v", ms, err)
+	}
 }

@@ -205,15 +205,3 @@ func (r *UserDeviceRepository) SetKickedByUser(ctx context.Context, userID strin
 	return r.db.WithContext(ctx).Model(&model.UserDevice{}).Where("user_id = ?", userID).
 		Update("kicked", kicked).Error
 }
-
-// WatchedMillisSince approximates the total watched milliseconds for a user
-// since `since`, using the last known playback position per media. Playback
-// history keeps one row per (user, media), so this is an activity proxy rather
-// than an exact watch-time integral — sufficient for the inactivity rule.
-func (r *UserDeviceRepository) WatchedMillisSince(ctx context.Context, userID string, since time.Time) (int64, error) {
-	var total int64
-	err := r.db.WithContext(ctx).Model(&model.PlaybackHistory{}).
-		Where("user_id = ? AND watched_at >= ?", userID, since).
-		Select("COALESCE(SUM(position_ms), 0)").Scan(&total).Error
-	return total, err
-}

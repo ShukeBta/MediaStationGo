@@ -595,3 +595,34 @@ func TestOpenSQLiteMigrationSourceUsesFallbackSourcePath(t *testing.T) {
 		t.Fatalf("migrated user count = %d, want 1", userCount)
 	}
 }
+
+func TestWatchTrackingMigrationKeepsOriginalStart(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sqlDB.Close()
+	if err := AutoMigrate(db); err != nil {
+		t.Fatal(err)
+	}
+	if !db.Migrator().HasTable(&model.WatchMinute{}) {
+		t.Fatal("missing watch table")
+	}
+	var first, second model.Setting
+	if err := db.First(&first, "key = ?", model.WatchTrackingSince).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := time.Parse(time.RFC3339Nano, first.Value); err != nil {
+		t.Fatal(err)
+	}
+	if err := AutoMigrate(db); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.First(&second, "key = ?", model.WatchTrackingSince).Error; err != nil || second.Value != first.Value {
+		t.Fatalf("tracking start reset: %v %v %v", first, second, err)
+	}
+}

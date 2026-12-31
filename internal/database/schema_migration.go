@@ -3,8 +3,10 @@ package database
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/ShukeBta/MediaStationGo/internal/model"
 	"github.com/ShukeBta/MediaStationGo/internal/searchspec"
@@ -75,6 +77,12 @@ func AutoMigrate(db *gorm.DB) (err error) {
 	resourceImportTableExisted := db.Migrator().HasTable(&model.ResourceImportJob{})
 	hadKeepOldVersion := resourceImportTableExisted && db.Migrator().HasColumn(&model.ResourceImportJob{}, "keep_old_version")
 	if err := db.AutoMigrate(model.AllModels()...); err != nil {
+		return err
+	}
+	// Historical resume offsets cannot establish elapsed watch time.
+	if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&model.Setting{
+		Key: model.WatchTrackingSince, Value: time.Now().UTC().Format(time.RFC3339Nano),
+	}).Error; err != nil {
 		return err
 	}
 	if resourceImportTableExisted && !hadKeepOldVersion {

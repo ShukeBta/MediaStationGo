@@ -118,6 +118,27 @@ func (s *DeviceService) PreviewAccountCleanup(ctx context.Context) ([]accountCle
 }
 
 func (s *DeviceService) accountCleanupCandidates(ctx context.Context, cfg botConfig) ([]accountCleanupCandidate, error) {
+	// Do not penalize accounts for time before this installation tracked playback.
+	windowDays := 0
+	for _, rule := range cfg.AccountCleanupRules {
+		if rule.Enabled && rule.Type == "watch_hours" && rule.MinHours > 0 {
+			windowDays = max(windowDays, rule.WindowDaysMax)
+		}
+	}
+	if windowDays > 0 {
+		raw, err := s.repo.Setting.Get(ctx, model.WatchTrackingSince)
+		if err != nil {
+			return nil, fmt.Errorf("读取观看统计起点失败: %w", err)
+		}
+		start, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			return nil, fmt.Errorf("缺少有效的观看统计起点，已暂停清理")
+		}
+		until := start.AddDate(0, 0, windowDays)
+		if time.Now().Before(until) {
+			return nil, fmt.Errorf("有效观看统计窗口尚未完整，%s 前暂停清理", until.Local().Format("2006-01-02 15:04"))
+		}
+	}
 	users, err := s.repo.User.List(ctx)
 	if err != nil {
 		return nil, err
@@ -207,7 +228,7 @@ func (s *DeviceService) userMatchesCleanupRule(ctx context.Context, u *model.Use
 			return false, "", fmt.Errorf("读取观看时长失败: %w", err)
 		}
 		hours := float64(watched) / 3600000
-		return hours >= r.MinHours, fmt.Sprintf("%s：近 %d 天观看 %.1f/%.1f 小时", r.Name, windowDays, hours, r.MinHours), nil
+		return hours >= r.MinHours, fmt.Sprintf("%s：近 %d 天有效观看 %.1f/%.1f 小时", r.Name, windowDays, hours, r.MinHours), nil
 	case "recent_login":
 		days := r.WindowDaysMax
 		if days < 1 {

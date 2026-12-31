@@ -168,7 +168,7 @@ func formatRuleHours(hours float64) string {
 func cleanupRuleTypeLabel(t string) string {
 	switch t {
 	case "watch_hours":
-		return "观看时长"
+		return "有效观看时长"
 	case "recent_login":
 		return "最近登录"
 	case "signin_streak":

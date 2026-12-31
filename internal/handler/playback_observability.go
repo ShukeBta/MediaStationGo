@@ -125,12 +125,19 @@ func playerRequestLogsHandler(svc *service.Container) gin.HandlerFunc {
 }
 
 func recordPlaybackStats(c *gin.Context, svc *service.Container, mediaID, sessionID, deviceID, client string, positionMS, durationMS int64, stopped bool) {
+	recordPlaybackSample(c, svc, mediaID, sessionID, deviceID, client, positionMS, durationMS, stopped, false)
+}
+
+func recordPlaybackSample(c *gin.Context, svc *service.Container, mediaID, sessionID, deviceID, client string, positionMS, durationMS int64, stopped, paused bool) {
 	uid := currentUserID(c)
 	if uid == "" {
 		uid = embyUserID(c)
 	}
 	if svc.Sessions != nil {
 		sessionID = svc.Sessions.PlaybackEventSession(uid, deviceID, mediaID, sessionID, stopped)
+	}
+	if err := svc.RecordWatchTime(c.Request.Context(), uid, mediaID, sessionID, positionMS, durationMS, paused, stopped); err != nil && svc.Log != nil {
+		svc.Log.Warn("record watch time failed", zap.Error(err))
 	}
 	if err := svc.RecordPlaybackEvent(c.Request.Context(), uid, mediaID, sessionID, client, positionMS, durationMS); err != nil && svc.Log != nil {
 		svc.Log.Warn("record playback statistics failed", zap.Error(err))

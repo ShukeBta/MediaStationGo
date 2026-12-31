@@ -47,6 +47,7 @@ func AllModels() []interface{} {
 		&UserMediaPlaybackPreference{},
 		&PlaybackHistory{},
 		&PlaybackEvent{},
+		&WatchMinute{},
 		&PlayerRequestLog{},
 		&TaskExecution{},
 		&TaskLogEntry{},

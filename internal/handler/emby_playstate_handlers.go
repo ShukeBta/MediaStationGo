@@ -15,6 +15,7 @@ import (
 )
 
 type embyPlayingReq struct {
+	IsPaused      *model.FlexBool `json:"IsPaused"`
 	ItemId        string          `json:"ItemId"`
 	MediaSourceId string          `json:"MediaSourceId"`
 	PositionTicks model.FlexInt64 `json:"PositionTicks"`
@@ -94,7 +95,11 @@ func embyPlayingProgressHandler(svc *service.Container) gin.HandlerFunc {
 		}
 		stopped := strings.Contains(strings.ToLower(c.FullPath()+" "+c.Request.URL.Path), "stopped")
 		if progressAccepted {
-			recordPlaybackStats(c, svc, req.ItemId, req.PlaySessionID, clientInfo.DeviceID+clientInfo.DeviceName+clientInfo.Client+c.ClientIP(), clientInfo.Client, progress.PositionMs, progress.DurationMs, stopped)
+			paused, _ := strconv.ParseBool(c.Query("IsPaused"))
+			if req.IsPaused != nil {
+				paused = bool(*req.IsPaused)
+			}
+			recordPlaybackSample(c, svc, req.ItemId, req.PlaySessionID, clientInfo.DeviceID+clientInfo.DeviceName+clientInfo.Client+c.ClientIP(), clientInfo.Client, progress.PositionMs, progress.DurationMs, stopped, paused)
 		}
 		if svc.Sessions != nil {
 			svc.Sessions.RecordPlayback(c.Request.Context(), uid, "",
