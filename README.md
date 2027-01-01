@@ -24,7 +24,7 @@
   <img alt="Go" src="https://img.shields.io/badge/Go-1.25+-00ADD8?style=flat-square&logo=go&logoColor=white" />
   <img alt="React" src="https://img.shields.io/badge/React-18-61DAFB?style=flat-square&logo=react&logoColor=111827" />
   <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?style=flat-square&logo=docker&logoColor=white" />
-  <img alt="License: MIT + NO CLAUDE" src="https://img.shields.io/badge/License-MIT%20%2B%20NO%20CLAUDE-blue?style=flat-square" />
+  <img alt="License" src="https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square" />
 </p>
 
 ---
@@ -510,8 +510,4 @@ http://127.0.0.1:8080/api/health
 
 ## 许可证
 
-本版本采用自定义许可证 **MIT + NO CLAUDE**。允许商业使用、修改和闭源分发。复制或分发软件或其实质性部分时，须保留版权声明和完整许可声明，包括 NO CLAUDE 条款。
-
-禁止将本软件的任何部分提供给 Anthropic 的 Claude 模型用于训练、微调、评估或推理，包括通过 Claude Code、API 或第三方集成进行代码审查、分析或修改。
-
-完整条款见 [LICENSE](LICENSE)。第三方组件和此前发布的版本仍适用各自的许可证。
+本项目使用 GPL-3.0 License。详见 [LICENSE](LICENSE)。
